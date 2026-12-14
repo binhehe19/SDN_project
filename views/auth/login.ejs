@@ -1,0 +1,11 @@
+<%- include('../partials/header') %>
+<div class="row justify-content-center"><div class="col-md-5">
+  <h3 class="mb-3">Đăng nhập</h3>
+  <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
+  <form method="POST" action="/auth/login">
+    <input class="form-control mb-2" type="email" name="email" placeholder="Email" required>
+    <input class="form-control mb-3" type="password" name="password" placeholder="Mật khẩu" required>
+    <button class="btn btn-primary w-100">Đăng nhập</button>
+  </form>
+</div></div>
+<%- include('../partials/footer') %>

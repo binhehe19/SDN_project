@@ -1,0 +1,48 @@
+<%- include('../../partials/header') %>
+<div class="d-flex justify-content-between mb-3">
+  <h3>Ngân hàng câu hỏi</h3>
+  <a href="/admin/questions/create" class="btn btn-success">+ Thêm câu hỏi</a>
+</div>
+<form class="row g-2 mb-3">
+  <div class="col-md-5"><input class="form-control" name="q" value="<%= query.q || '' %>" placeholder="Tìm nội dung..."></div>
+  <div class="col-md-3">
+    <select class="form-select" name="category">
+      <option value="">-- Tất cả chủ đề --</option>
+      <% categories.forEach(c => { %>
+        <option value="<%= c._id %>" <%= query.category == c._id ? 'selected' : '' %>><%= c.name %></option>
+      <% }) %>
+    </select>
+  </div>
+  <div class="col-md-2 form-check pt-2">
+    <input class="form-check-input" type="checkbox" name="critical" value="1" id="cr" <%= query.critical === '1' ? 'checked' : '' %>>
+    <label class="form-check-label" for="cr">Điểm liệt</label>
+  </div>
+  <div class="col-md-2"><button class="btn btn-primary w-100">Lọc</button></div>
+</form>
+<table class="table table-bordered align-middle">
+  <thead class="table-light"><tr><th>#</th><th>Nội dung</th><th>Chủ đề</th><th>Điểm liệt</th><th></th></tr></thead>
+  <tbody>
+  <% questions.forEach((q, i) => { %>
+    <tr>
+      <td><%= (page - 1) * 10 + i + 1 %></td>
+      <td><%= q.content %></td>
+      <td><%= q.category ? q.category.name : '' %></td>
+      <td><%= q.isCritical ? '⚠️' : '' %></td>
+      <td class="text-nowrap">
+        <a href="/admin/questions/<%= q._id %>/edit" class="btn btn-sm btn-warning">Sửa</a>
+        <form method="POST" action="/admin/questions/<%= q._id %>?_method=DELETE" class="d-inline" onsubmit="return confirm('Xóa câu hỏi này?')">
+          <button class="btn btn-sm btn-danger">Xóa</button>
+        </form>
+      </td>
+    </tr>
+  <% }) %>
+  </tbody>
+</table>
+<nav><ul class="pagination">
+  <% for (let p = 1; p <= totalPages; p++) { %>
+    <li class="page-item <%= p === page ? 'active' : '' %>">
+      <a class="page-link" href="?q=<%= query.q || '' %>&category=<%= query.category || '' %>&critical=<%= query.critical || '' %>&page=<%= p %>"><%= p %></a>
+    </li>
+  <% } %>
+</ul></nav>
+<%- include('../../partials/footer') %>
