@@ -1,0 +1,38 @@
+<%- include('../../partials/header') %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Quản lý người dùng</h3>
+  <span class="text-muted"><%= users.length %> tài khoản trên trang</span>
+</div>
+<form class="row g-2 mb-3" method="GET">
+  <div class="col-md-8"><input class="form-control" name="q" value="<%= q %>" placeholder="Tìm theo tên hoặc email"></div>
+  <div class="col-md-4"><button class="btn btn-primary w-100">Tìm kiếm</button></div>
+</form>
+<div class="table-responsive"><table class="table table-bordered align-middle bg-white">
+  <thead class="table-light"><tr><th>Tên</th><th>Email</th><th>Quyền</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+  <tbody>
+    <% users.forEach(user => { %>
+      <tr>
+        <td><%= user.username %></td><td><%= user.email %></td>
+        <td><%= user.role === 'admin' ? 'Admin' : 'User' %></td>
+        <td><span class="badge <%= user.isActive ? 'bg-success' : 'bg-secondary' %>"><%= user.isActive ? 'Hoạt động' : 'Đã khóa' %></span></td>
+        <td class="text-nowrap">
+          <% if (String(user._id) !== currentUserId) { %>
+            <form class="d-inline" method="POST" action="/admin/users/<%= user._id %>">
+              <input type="hidden" name="action" value="role"><input type="hidden" name="role" value="<%= user.role === 'admin' ? 'user' : 'admin' %>">
+              <button class="btn btn-sm btn-outline-primary">Đổi thành <%= user.role === 'admin' ? 'User' : 'Admin' %></button>
+            </form>
+            <form class="d-inline" method="POST" action="/admin/users/<%= user._id %>">
+              <input type="hidden" name="action" value="toggle"><button class="btn btn-sm <%= user.isActive ? 'btn-outline-danger' : 'btn-outline-success' %>"><%= user.isActive ? 'Khóa' : 'Mở khóa' %></button>
+            </form>
+          <% } else { %><span class="text-muted">Tài khoản của bạn</span><% } %>
+        </td>
+      </tr>
+    <% }) %>
+  </tbody>
+</table></div>
+<nav><ul class="pagination">
+  <% for (let p = 1; p <= totalPages; p++) { %>
+    <li class="page-item <%= p === page ? 'active' : '' %>"><a class="page-link" href="?q=<%= encodeURIComponent(q) %>&page=<%= p %>"><%= p %></a></li>
+  <% } %>
+</ul></nav>
+<%- include('../../partials/footer') %>

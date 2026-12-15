@@ -18,9 +18,16 @@ app.use(cookieParser());
 app.use(methodOverride('_method'));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(loadUser);
+app.use((req, res, next) => {
+  res.locals.flash = req.query.message || null;
+  next();
+});
 
 // Routes
 app.use('/', require('./routes/index'));
+app.use('/profile', require('./routes/profile'));
+app.use('/admin/users', require('./routes/user'));
+app.use('/admin', require('./routes/dashboard'));
 app.use('/auth', require('./routes/auth'));            // Người 1
 app.use('/admin/questions', require('./routes/question')); // Người 2
 app.use('/practice', require('./routes/practice'));    // Người 2

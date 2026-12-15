@@ -30,3 +30,11 @@ seeds/         dữ liệu mẫu
 | 3 | feature/exam | Thi thử, kết quả, lịch sử |
 
 `models/` và `app.js` là file dùng chung: báo nhóm trước khi sửa.
+
+## Cấu hình email đặt lại mật khẩu
+
+Sao chép các biến SMTP trong `.env.example` vào `.env` và điền thông tin SMTP của nhà cung cấp email. Đặt `APP_URL` thành URL gốc của ứng dụng khi triển khai. Liên kết đặt lại mật khẩu hết hạn sau 30 phút.
+
+## PIC 1
+
+Các trang bổ sung gồm `/profile`, `/admin/users` và `/admin/dashboard`. Tài khoản admin mẫu có thể truy cập các trang quản trị sau khi chạy seed.
