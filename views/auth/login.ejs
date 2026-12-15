@@ -3,9 +3,10 @@
   <h3 class="mb-3">Đăng nhập</h3>
   <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
   <form method="POST" action="/auth/login">
-    <input class="form-control mb-2" type="email" name="email" placeholder="Email" required>
+    <input class="form-control mb-2" type="email" name="email" value="<%= values.email || '' %>" placeholder="Email" required>
     <input class="form-control mb-3" type="password" name="password" placeholder="Mật khẩu" required>
     <button class="btn btn-primary w-100">Đăng nhập</button>
   </form>
+  <a class="d-inline-block mt-3" href="/auth/forgot-password">Quên mật khẩu?</a>
 </div></div>
 <%- include('../partials/footer') %>

@@ -17,8 +17,11 @@
         <li class="nav-item"><a class="nav-link" href="/exams">Thi thử</a></li>
         <% if (currentUser.role === 'admin') { %>
           <li class="nav-item"><a class="nav-link" href="/admin/questions">Câu hỏi</a></li>
+          <li class="nav-item"><a class="nav-link" href="/admin/users">Người dùng</a></li>
+          <li class="nav-item"><a class="nav-link" href="/admin/dashboard">Dashboard</a></li>
         <% } %>
       <% } %>
+      <% if (currentUser) { %><li class="nav-item"><a class="nav-link" href="/profile">Hồ sơ</a></li><% } %>
     </ul>
     <ul class="navbar-nav">
       <% if (currentUser) { %>
@@ -32,3 +35,4 @@
   </div>
 </nav>
 <main class="container">
+  <% if (flash) { %><div class="alert alert-info alert-dismissible fade show" role="alert"><%= flash %><button type="button" class="btn-close" data-bs-dismiss="alert"></button></div><% } %>

@@ -8,7 +8,7 @@ exports.loadUser = async (req, res, next) => {
   if (!token) return next();
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(payload.id).select('-password');
+    const user = await User.findById(payload.id).select('-password -passwordResetToken -passwordResetExpires');
     if (user && user.isActive) {
       req.user = user;
       res.locals.currentUser = user;

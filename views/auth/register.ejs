@@ -3,8 +3,8 @@
   <h3 class="mb-3">Đăng ký</h3>
   <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %>
   <form method="POST" action="/auth/register">
-    <input class="form-control mb-2" name="username" placeholder="Username" required>
-    <input class="form-control mb-2" type="email" name="email" placeholder="Email" required>
+    <input class="form-control mb-2" name="username" value="<%= values.username || '' %>" placeholder="Username" required>
+    <input class="form-control mb-2" type="email" name="email" value="<%= values.email || '' %>" placeholder="Email" required>
     <input class="form-control mb-3" type="password" name="password" placeholder="Mật khẩu (>= 6 ký tự)" minlength="6" required>
     <button class="btn btn-primary w-100">Đăng ký</button>
   </form>
