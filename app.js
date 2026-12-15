@@ -31,7 +31,10 @@ app.use('/admin', require('./routes/dashboard'));
 app.use('/auth', require('./routes/auth'));            // Người 1
 app.use('/admin/questions', require('./routes/question')); // Người 2
 app.use('/practice', require('./routes/practice'));    // Người 2
-// TODO: app.use('/exams', ...)      Người 3
+// TODO: app.use('/exams', ...) -> Người 3
+app.use('/exams', require('./routes/exam'));
+app.use('/admin/exams', require('./routes/adminExam'));
+app.use('/admin/results', require('./routes/adminResult'));
 
 // 404
 app.use((req, res) => res.status(404).render('error', { title: '404', message: 'Không tìm thấy trang' }));

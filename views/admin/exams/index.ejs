@@ -1,0 +1,71 @@
+<%- include('../../partials/header') %>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h3>Quản lý đề thi cố định</h3>
+  <a href="/admin/exams/create" class="btn btn-success">+ Tạo đề thi cố định</a>
+</div>
+
+<form class="row g-2 mb-3" method="GET">
+  <div class="col-md-6">
+    <input class="form-control" name="q" value="<%= query.q || '' %>" placeholder="Tìm theo tên đề thi...">
+  </div>
+  <div class="col-md-4">
+    <select class="form-select" name="status">
+      <option value="">-- Tất cả trạng thái --</option>
+      <option value="active" <%= query.status === 'active' ? 'selected' : '' %>>Đang bật</option>
+      <option value="inactive" <%= query.status === 'inactive' ? 'selected' : '' %>>Đã tắt</option>
+    </select>
+  </div>
+  <div class="col-md-2">
+    <button class="btn btn-primary w-100">Lọc</button>
+  </div>
+</form>
+
+<div class="table-responsive">
+  <table class="table table-bordered align-middle bg-white">
+    <thead class="table-light">
+      <tr>
+        <th>#</th>
+        <th>Tên đề thi</th>
+        <th>Số câu</th>
+        <th>Thời gian</th>
+        <th>Điểm đạt</th>
+        <th>Lượt thi</th>
+        <th>Trạng thái</th>
+        <th>Thao tác</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% if (exams.length === 0) { %>
+        <tr><td colspan="8" class="text-center text-muted py-4">Chưa có đề thi cố định nào.</td></tr>
+      <% } else { %>
+        <% exams.forEach((exam, idx) => { %>
+          <tr>
+            <td><%= idx + 1 %></td>
+            <td class="fw-semibold"><%= exam.title %></td>
+            <td><%= exam.questions.length %> câu</td>
+            <td><%= exam.duration %> phút</td>
+            <td><%= exam.passScore %> / <%= exam.questions.length %></td>
+            <td><%= countMap.get(String(exam._id)) || 0 %></td>
+            <td>
+              <span class="badge <%= exam.isActive ? 'bg-success' : 'bg-secondary' %>">
+                <%= exam.isActive ? 'Đang bật' : 'Đã tắt' %>
+              </span>
+            </td>
+            <td class="text-nowrap">
+              <form method="POST" action="/admin/exams/<%= exam._id %>/toggle" class="d-inline">
+                <button class="btn btn-sm <%= exam.isActive ? 'btn-outline-secondary' : 'btn-outline-success' %>">
+                  <%= exam.isActive ? 'Tắt đề' : 'Bật đề' %>
+                </button>
+              </form>
+              <a href="/admin/exams/<%= exam._id %>/edit" class="btn btn-sm btn-warning">Sửa</a>
+              <form method="POST" action="/admin/exams/<%= exam._id %>?_method=DELETE" class="d-inline" onsubmit="return confirm('Xóa đề thi này?')">
+                <button class="btn btn-sm btn-danger">Xóa</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      <% } %>
+    </tbody>
+  </table>
+</div>
+<%- include('../../partials/footer') %>
