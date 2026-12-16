@@ -1,0 +1,69 @@
+<%# PIC 2 - Form thêm / sửa câu hỏi (admin) %>
+<%- include('../../partials/header') %>
+<%
+  const isEdit = question && question._id;
+  const ans = (question && question.answers) ? [].concat(question.answers) : [];
+  const correct = question ? String(question.correctIndex) : '0';
+  const catId = question && question.category ? String(question.category._id || question.category) : '';
+  const critical = question && (question.isCritical === true || question.isCritical === 'on');
+%>
+<h3><%= title %></h3>
+
+<% if (errors.length) { %>
+  <div class="alert alert-danger"><ul class="mb-0"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+<% } %>
+
+<form method="POST" enctype="multipart/form-data"
+      action="/admin/questions<%= isEdit ? '/' + question._id + '?_method=PUT' : '' %>">
+  <div class="mb-3">
+    <label class="form-label">Nội dung <span class="text-danger">*</span></label>
+    <textarea class="form-control" name="content" rows="3" required minlength="5" maxlength="1000"><%= question ? question.content : '' %></textarea>
+  </div>
+
+  <label class="form-label">Đáp án (nhập 2-4 đáp án, chọn ô tròn cho đáp án đúng) <span class="text-danger">*</span></label>
+  <% for (let i = 0; i < 4; i++) { %>
+    <div class="input-group mb-2">
+      <div class="input-group-text">
+        <input type="radio" name="correctIndex" value="<%= i %>" <%= correct === String(i) ? 'checked' : '' %> required>
+      </div>
+      <input class="form-control" name="answers" value="<%= ans[i] || '' %>" maxlength="500"
+             placeholder="Đáp án <%= i + 1 %><%= i < 2 ? ' (bắt buộc)' : '' %>" <%= i < 2 ? 'required' : '' %>>
+    </div>
+  <% } %>
+
+  <div class="mb-3">
+    <label class="form-label">Giải thích</label>
+    <textarea class="form-control" name="explanation" rows="2" maxlength="1000"><%= question ? question.explanation : '' %></textarea>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label">Chủ đề <span class="text-danger">*</span></label>
+    <select class="form-select" name="category" required>
+      <option value="">-- Chọn chủ đề --</option>
+      <% categories.forEach(c => { %>
+        <option value="<%= c._id %>" <%= catId === String(c._id) ? 'selected' : '' %>><%= c.name %></option>
+      <% }) %>
+    </select>
+  </div>
+
+  <div class="mb-3">
+    <label class="form-label">Ảnh (jpg, png, gif, webp, tối đa 2MB)</label>
+    <% if (question && question.image) { %>
+      <img src="<%= question.image %>" class="d-block mb-2 border" style="max-height:120px">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" name="removeImage" id="ri">
+        <label class="form-check-label" for="ri">Xóa ảnh hiện tại</label>
+      </div>
+    <% } %>
+    <input class="form-control" type="file" name="image" accept="image/*">
+  </div>
+
+  <div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" name="isCritical" id="ic" <%= critical ? 'checked' : '' %>>
+    <label class="form-check-label" for="ic">Câu điểm liệt</label>
+  </div>
+
+  <button class="btn btn-primary">Lưu</button>
+  <a href="/admin/questions" class="btn btn-secondary">Hủy</a>
+</form>
+<%- include('../../partials/footer') %>

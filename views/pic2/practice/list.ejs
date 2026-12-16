@@ -1,0 +1,24 @@
+<%# PIC 2 - Làm câu hỏi ôn luyện, chấm ngay từng câu %>
+<%- include('../../partials/header') %>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0"><%= heading %> <small class="text-muted fs-6">(<%= questions.length %> câu)</small></h3>
+  <a href="/practice" class="btn btn-outline-secondary">Quay lại</a>
+</div>
+<% if (!questions.length) { %><p class="text-muted">Chưa có câu hỏi nào.</p><% } %>
+<% questions.forEach((q, i) => { %>
+  <div class="card mb-3 question" data-id="<%= q._id %>">
+    <div class="card-body">
+      <h6>Câu <%= i + 1 %>: <%= q.content %>
+        <% if (q.isCritical) { %><span class="badge bg-danger">Điểm liệt</span><% } %></h6>
+      <% if (q.image) { %><img src="<%= q.image %>" class="mb-2" style="max-height:200px"><% } %>
+      <% q.answers.forEach((a, idx) => { %>
+        <button type="button" class="btn btn-outline-secondary d-block w-100 text-start mb-1 answer" data-index="<%= idx %>">
+          <%= idx + 1 %>. <%= a %>
+        </button>
+      <% }) %>
+      <div class="explanation mt-2"></div>
+    </div>
+  </div>
+<% }) %>
+<script src="/js/pic2/practice.js"></script>
+<%- include('../../partials/footer') %>

@@ -483,8 +483,9 @@ app.get('/admin/dashboard', (req, res) => {
 // PIC 2 - EJS ROUTES
 // ==========================================
 
-app.use('/admin/questions', require('./routes/question'));
-app.use('/practice', require('./routes/practice'));
+app.use('/admin/questions', require('./routes/pic2/questionRoutes'));
+app.use('/admin/categories', require('./routes/pic2/categoryRoutes'));
+app.use('/practice', require('./routes/pic2/practiceRoutes'));
 
 
 // ==========================================

@@ -1,0 +1,20 @@
+<%# PIC 2 - Form thêm / sửa chủ đề (admin) %>
+<%- include('../../partials/header') %>
+<% const isEdit = category && category._id; %>
+<h3><%= title %></h3>
+<% if (errors.length) { %>
+  <div class="alert alert-danger"><ul class="mb-0"><% errors.forEach(e => { %><li><%= e %></li><% }) %></ul></div>
+<% } %>
+<form method="POST" action="/admin/categories<%= isEdit ? '/' + category._id + '?_method=PUT' : '' %>" style="max-width:600px">
+  <div class="mb-3">
+    <label class="form-label">Tên chủ đề <span class="text-danger">*</span></label>
+    <input class="form-control" name="name" value="<%= category ? category.name : '' %>" required minlength="2" maxlength="100">
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Mô tả</label>
+    <textarea class="form-control" name="description" rows="3" maxlength="500"><%= category ? category.description : '' %></textarea>
+  </div>
+  <button class="btn btn-primary">Lưu</button>
+  <a href="/admin/categories" class="btn btn-secondary">Hủy</a>
+</form>
+<%- include('../../partials/footer') %>

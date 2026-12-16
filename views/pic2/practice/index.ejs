@@ -1,8 +1,10 @@
-<%- include('../partials/header') %>
+<%# PIC 2 - Trang chọn chủ đề ôn luyện %>
+<%- include('../../partials/header') %>
 <h3>Ôn luyện</h3>
 <% const pct = total ? Math.round(done / total * 100) : 0; %>
-<p>Đã ôn <%= done %>/<%= total %>, đúng <%= done ? Math.round(correct / done * 100) : 0 %>%</p>
+<p>Đã ôn <%= done %>/<%= total %> câu, đúng <%= done ? Math.round(correct / done * 100) : 0 %>%</p>
 <div class="progress mb-4"><div class="progress-bar" style="width: <%= pct %>%"><%= pct %>%</div></div>
+
 <div class="list-group">
   <a class="list-group-item list-group-item-action" href="/practice/list">Tất cả câu hỏi</a>
   <a class="list-group-item list-group-item-action list-group-item-danger" href="/practice/list?critical=1">Câu điểm liệt</a>
@@ -10,4 +12,4 @@
     <a class="list-group-item list-group-item-action" href="/practice/list?category=<%= c._id %>"><%= c.name %></a>
   <% }) %>
 </div>
-<%- include('../partials/footer') %>
+<%- include('../../partials/footer') %>
