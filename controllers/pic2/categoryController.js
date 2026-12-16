@@ -1,15 +1,14 @@
-// PIC 2 - Admin quản lý chủ đề
 const Category = require('../../models/Category');
 const Question = require('../../models/Question');
 const { validateCategory } = require('../../validators/pic2/categoryValidator');
 
+// Chuyển về danh sách chủ đề kèm thông báo
 const redirectMsg = (res, msg) => res.redirect('/admin/categories?message=' + encodeURIComponent(msg));
 
-// GET /admin/categories
+// Hiển thị danh sách chủ đề kèm số câu hỏi
 exports.list = async (req, res, next) => {
   try {
     const categories = await Category.find().sort({ name: 1 }).lean();
-    // đếm số câu hỏi của từng chủ đề
     const counts = await Question.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }]);
     const countMap = Object.fromEntries(counts.map((c) => [String(c._id), c.count]));
     categories.forEach((c) => { c.questionCount = countMap[String(c._id)] || 0; });
@@ -17,12 +16,12 @@ exports.list = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// GET /admin/categories/create
+// Hiển thị form thêm chủ đề
 exports.getCreate = (req, res) => {
   res.render('pic2/categories/form', { title: 'Thêm chủ đề', category: null, errors: [] });
 };
 
-// POST /admin/categories
+// Thêm chủ đề mới
 exports.postCreate = async (req, res, next) => {
   try {
     const { errors, data } = await validateCategory(req.body);
@@ -34,7 +33,7 @@ exports.postCreate = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// GET /admin/categories/:id/edit
+// Hiển thị form sửa chủ đề
 exports.getEdit = async (req, res, next) => {
   try {
     const category = await Category.findById(req.params.id);
@@ -43,7 +42,7 @@ exports.getEdit = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// PUT /admin/categories/:id
+// Cập nhật chủ đề
 exports.putEdit = async (req, res, next) => {
   try {
     const category = await Category.findById(req.params.id);
@@ -61,7 +60,7 @@ exports.putEdit = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// DELETE /admin/categories/:id  - không cho xóa nếu còn câu hỏi
+// Xóa chủ đề, không cho xóa nếu còn câu hỏi
 exports.remove = async (req, res, next) => {
   try {
     const used = await Question.countDocuments({ category: req.params.id });

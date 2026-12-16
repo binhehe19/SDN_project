@@ -1,4 +1,4 @@
-// PIC 2 - Gửi đáp án lên server, hiện đúng/sai + giải thích
+// Chọn đáp án: gửi lên server rồi hiện đúng/sai và giải thích
 document.querySelectorAll('.question').forEach((card) => {
   const buttons = card.querySelectorAll('.answer');
   const box = card.querySelector('.explanation');
@@ -26,7 +26,6 @@ document.querySelectorAll('.question').forEach((card) => {
         alert.textContent = (data.isCorrect ? 'Chính xác! ' : 'Sai rồi! ') + (data.explanation || '');
         box.replaceChildren(alert);
       } catch (err) {
-        // cho chọn lại nếu lỗi mạng / server
         delete card.dataset.done;
         buttons.forEach((b) => (b.disabled = false));
         box.innerHTML = '';
@@ -36,5 +35,25 @@ document.querySelectorAll('.question').forEach((card) => {
         box.appendChild(alert);
       }
     });
+  });
+});
+
+// Bật/tắt đánh dấu câu khó
+document.querySelectorAll('.question .bookmark').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const card = btn.closest('.question');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/practice/bookmark/' + card.dataset.id, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Có lỗi xảy ra');
+      btn.classList.toggle('btn-warning', data.isBookmarked);
+      btn.classList.toggle('btn-outline-warning', !data.isBookmarked);
+      btn.textContent = data.isBookmarked ? '★ Đã đánh dấu' : '☆ Đánh dấu';
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      btn.disabled = false;
+    }
   });
 });

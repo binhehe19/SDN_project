@@ -1,4 +1,3 @@
-// PIC 2 - Admin quản lý câu hỏi
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
@@ -8,31 +7,41 @@ const Progress = require('../../models/Progress');
 const { validateQuestion } = require('../../validators/pic2/questionValidator');
 
 const PAGE_SIZE = 10;
+
+// Thoát ký tự đặc biệt khi tìm kiếm bằng regex
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Xóa file ảnh trong public/uploads (khi validate lỗi hoặc đổi ảnh)
+// Xóa file ảnh đã upload
 const removeImage = (imagePath) => {
   if (!imagePath || !imagePath.startsWith('/uploads/')) return;
   fs.unlink(path.join(__dirname, '../../public', imagePath), () => {});
 };
 
+// Hiển thị form câu hỏi, kèm lỗi nếu có
 const renderForm = async (res, title, question, errors = []) => {
   const categories = await Category.find().sort({ name: 1 });
   res.status(errors.length ? 400 : 200).render('pic2/questions/form', { title, question, categories, errors });
 };
 
-// GET /admin/questions  - danh sách, tìm kiếm, lọc, phân trang
+// Tạo điều kiện lọc từ ô tìm kiếm và bộ lọc
+const buildFilter = (reqQuery) => {
+  const q = String(reqQuery.q || '').trim();
+  const category = mongoose.isValidObjectId(reqQuery.category) ? reqQuery.category : '';
+  const critical = reqQuery.critical === '1' ? '1' : '';
+
+  const filter = {};
+  if (q) filter.content = { $regex: escapeRegex(q), $options: 'i' };
+  if (category) filter.category = category;
+  if (critical) filter.isCritical = true;
+  return { query: { q, category, critical }, filter };
+};
+exports.buildFilter = buildFilter;
+
+// Danh sách câu hỏi: tìm kiếm, lọc, phân trang
 exports.list = async (req, res, next) => {
   try {
-    const q = String(req.query.q || '').trim();
-    const category = mongoose.isValidObjectId(req.query.category) ? req.query.category : '';
-    const critical = req.query.critical === '1' ? '1' : '';
+    const { query, filter } = buildFilter(req.query);
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-
-    const filter = {};
-    if (q) filter.content = { $regex: escapeRegex(q), $options: 'i' };
-    if (category) filter.category = category;
-    if (critical) filter.isCritical = true;
 
     const [questions, total, categories] = await Promise.all([
       Question.find(filter).populate('category').sort({ createdAt: -1 })
@@ -44,17 +53,17 @@ exports.list = async (req, res, next) => {
     res.render('pic2/questions/index', {
       title: 'Ngân hàng câu hỏi',
       questions, categories, total,
-      query: { q, category, critical },
+      query,
       page, pageSize: PAGE_SIZE,
       totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
     });
   } catch (err) { next(err); }
 };
 
-// GET /admin/questions/create
+// Hiển thị form thêm câu hỏi
 exports.getCreate = (req, res, next) => renderForm(res, 'Thêm câu hỏi', null).catch(next);
 
-// POST /admin/questions
+// Thêm câu hỏi mới
 exports.postCreate = async (req, res, next) => {
   try {
     const { errors, data } = await validateQuestion(req.body);
@@ -68,7 +77,7 @@ exports.postCreate = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// GET /admin/questions/:id/edit
+// Hiển thị form sửa câu hỏi
 exports.getEdit = async (req, res, next) => {
   try {
     const question = await Question.findById(req.params.id);
@@ -77,7 +86,7 @@ exports.getEdit = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// PUT /admin/questions/:id
+// Cập nhật câu hỏi
 exports.putEdit = async (req, res, next) => {
   try {
     const question = await Question.findById(req.params.id);
@@ -86,7 +95,6 @@ exports.putEdit = async (req, res, next) => {
     const { errors, data } = await validateQuestion(req.body);
     if (errors.length) {
       if (req.file) removeImage('/uploads/' + req.file.filename);
-      // giữ _id và ảnh cũ để form vẫn là chế độ sửa
       return renderForm(res, 'Sửa câu hỏi', { ...req.body, _id: question._id, image: question.image }, errors);
     }
 
@@ -104,13 +112,13 @@ exports.putEdit = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
-// DELETE /admin/questions/:id
+// Xóa câu hỏi, ảnh và tiến độ liên quan
 exports.remove = async (req, res, next) => {
   try {
     const question = await Question.findByIdAndDelete(req.params.id);
     if (question) {
       removeImage(question.image);
-      await Progress.deleteMany({ question: question._id }); // xóa tiến độ ôn của câu này
+      await Progress.deleteMany({ question: question._id });
     }
     res.redirect('/admin/questions?message=' + encodeURIComponent('Đã xóa câu hỏi'));
   } catch (err) { next(err); }

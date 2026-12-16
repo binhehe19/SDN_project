@@ -1,9 +1,11 @@
-<%# PIC 2 - Danh sách câu hỏi (admin) %>
 <%- include('../../partials/header') %>
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3 class="mb-0">Ngân hàng câu hỏi <small class="text-muted fs-6">(<%= total %> câu)</small></h3>
   <div>
     <a href="/admin/categories" class="btn btn-outline-secondary">Quản lý chủ đề</a>
+    <a href="/admin/questions/import" class="btn btn-outline-primary">Nhập Excel</a>
+    <a href="/admin/questions/export?q=<%= encodeURIComponent(query.q) %>&category=<%= query.category %>&critical=<%= query.critical %>"
+       class="btn btn-outline-primary" title="Xuất các câu đang lọc">Xuất Excel</a>
     <a href="/admin/questions/create" class="btn btn-success">+ Thêm câu hỏi</a>
   </div>
 </div>

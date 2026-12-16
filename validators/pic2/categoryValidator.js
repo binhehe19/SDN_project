@@ -1,12 +1,9 @@
-// PIC 2 - Validate dữ liệu form chủ đề
 const Category = require('../../models/Category');
 
+// Thoát ký tự đặc biệt khi tìm kiếm bằng regex
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/**
- * @param body  dữ liệu form
- * @param id    id chủ đề đang sửa (bỏ qua khi kiểm tra trùng tên)
- */
+// Kiểm tra dữ liệu chủ đề, trả về { errors, data }
 async function validateCategory(body, id = null) {
   const errors = [];
   const name = String(body.name || '').trim();

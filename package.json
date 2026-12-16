@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
-    "seed": "node seeds/seed.js"
+    "seed": "node seeds/seed.js",
+    "seed:pic2": "node seeds/pic2Seed.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -15,6 +16,7 @@
     "cors": "^2.8.6",
     "dotenv": "^16.6.1",
     "ejs": "^3.1.10",
+    "exceljs": "^4.4.0",
     "express": "^4.22.3",
     "jsonwebtoken": "^9.0.3",
     "method-override": "^3.0.0",

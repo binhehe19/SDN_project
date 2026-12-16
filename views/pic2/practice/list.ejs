@@ -1,15 +1,22 @@
-<%# PIC 2 - Làm câu hỏi ôn luyện, chấm ngay từng câu %>
 <%- include('../../partials/header') %>
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3 class="mb-0"><%= heading %> <small class="text-muted fs-6">(<%= questions.length %> câu)</small></h3>
   <a href="/practice" class="btn btn-outline-secondary">Quay lại</a>
 </div>
-<% if (!questions.length) { %><p class="text-muted">Chưa có câu hỏi nào.</p><% } %>
-<% questions.forEach((q, i) => { %>
+<% if (!questions.length) { %>
+  <p class="text-muted">
+    <%= isBookmarkPage ? 'Bạn chưa đánh dấu câu nào. Bấm ☆ ở câu hỏi để đánh dấu câu khó.' : 'Chưa có câu hỏi nào.' %>
+  </p>
+<% } %>
+<% questions.forEach((q, i) => { const marked = bookmarkedIds.includes(String(q._id)); %>
   <div class="card mb-3 question" data-id="<%= q._id %>">
     <div class="card-body">
-      <h6>Câu <%= i + 1 %>: <%= q.content %>
-        <% if (q.isCritical) { %><span class="badge bg-danger">Điểm liệt</span><% } %></h6>
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <h6>Câu <%= i + 1 %>: <%= q.content %>
+          <% if (q.isCritical) { %><span class="badge bg-danger">Điểm liệt</span><% } %></h6>
+        <button type="button" class="btn btn-sm bookmark <%= marked ? 'btn-warning' : 'btn-outline-warning' %>"
+                title="Đánh dấu câu khó"><%= marked ? '★ Đã đánh dấu' : '☆ Đánh dấu' %></button>
+      </div>
       <% if (q.image) { %><img src="<%= q.image %>" class="mb-2" style="max-height:200px"><% } %>
       <% q.answers.forEach((a, idx) => { %>
         <button type="button" class="btn btn-outline-secondary d-block w-100 text-start mb-1 answer" data-index="<%= idx %>">

@@ -1,4 +1,3 @@
-// PIC 2 - /admin/categories
 const router = require('express').Router();
 const c = require('../../controllers/pic2/categoryController');
 const { auth, isAdmin } = require('../../middlewares/auth');
