@@ -1,75 +1,61 @@
-import React from "react";
 import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Alert, Button, Card, Col, Container, Form, Row } from 'react-bootstrap';
 import { useAuth } from '../commons/AuthContext';
-import { useNavigate } from 'react-router-dom';
 
-const Login = async () => {
-
+const Login = () => {
     const { login } = useAuth();
     const navigate = useNavigate();
-
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [submitting, setSubmitting] = useState(false);
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    const handleSubmit = async (event) => {
+        event.preventDefault();
         setError('');
-
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
+        setSubmitting(true);
         try {
-
-            if (!email.trim()) {
-                setError('Email dang bi de trong');
-                return;
-            };
-
-            if (!emailRegex.test(email.trim())) {
-                setError('Invalid email format');
-                return;
-            }
-
-            if (!password.trim()) {
-                setError('Password dang bi de trong');
-                return;
-            };
-
-            await login(email, password);
-
-            // Login thanh cong
-            navigate('/');
+            await login(email.trim(), password);
+            navigate('/', { replace: true });
         } catch (err) {
-            setError(err.message);
+            setError(err.message || 'Không thể đăng nhập. Vui lòng thử lại.');
+        } finally {
+            setSubmitting(false);
         }
     };
 
     return (
-        <>
-            <Row>
-                <Col md={5}>
-                    <h3 class="mb-3">Đăng nhập</h3>
-                    {/* <% if (error) { %><div class="alert alert-danger"><%= error %></div><% } %> */}
-                    <form onSubmit={handleSubmit}>
-                        <input
-                            type="email"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            placeholder="Email"
-                        />
-                        <input
-                            type="password"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            placeholder="Password"
-                        />
-                        {error && <p>{error}</p>}
-                        <button type="submit">Login</button>
-                    </form>
-                    {/* <a class="d-inline-block mt-3" href="/auth/forgot-password">Quên mật khẩu?</a> */}
+        <Container className="auth-page py-4 py-md-5">
+            <Row className="justify-content-center align-items-center">
+                <Col md={8} lg={5} xl={4}>
+                    <Card className="border-0 shadow-sm auth-card">
+                        <Card.Body className="p-4 p-md-5">
+                            <div className="text-primary small fw-bold text-uppercase mb-2">Chào mừng trở lại</div>
+                            <h1 className="h3 fw-bold mb-2">Đăng nhập</h1>
+                            <p className="text-secondary mb-4">Tiếp tục hành trình ôn thi của bạn.</p>
+                            {error && <Alert variant="danger" className="py-2">{error}</Alert>}
+                            <Form onSubmit={handleSubmit}>
+                                <Form.Group className="mb-3" controlId="loginEmail">
+                                    <Form.Label>Email</Form.Label>
+                                    <Form.Control type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" required />
+                                </Form.Group>
+                                <Form.Group className="mb-4" controlId="loginPassword">
+                                    <Form.Label>Mật khẩu</Form.Label>
+                                    <Form.Control type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="current-password" required />
+                                </Form.Group>
+                                <Button type="submit" className="w-100 py-2" disabled={submitting}>
+                                    {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+                                </Button>
+                            </Form>
+                            <div className="d-flex justify-content-between flex-wrap gap-2 mt-4 small">
+                                <span className="text-secondary">Chưa có tài khoản? <Link to="/auth/register">Đăng ký</Link></span>
+                            </div>
+                        </Card.Body>
+                    </Card>
                 </Col>
             </Row>
-        </>
+        </Container>
     );
 };
 

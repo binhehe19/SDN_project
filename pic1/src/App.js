@@ -8,6 +8,9 @@ import Login from './pages/Login';
 import Profile from './pages/Profile';
 import AdminDashboard from './pages/AdminDashboard';
 import Register from './pages/Register';
+import NotFound from './pages/404';
+import ErrorPage from './pages/Error';
+import Footer from './commons/Footer';
 
 function AppContent() {
     return (
@@ -20,6 +23,7 @@ function AppContent() {
                 <Route path="/auth/login" element={<Login />} />
 
                 <Route path="/auth/register" element={<Register />} />
+                <Route path="/error" element={<ErrorPage />} />
 
                 <Route
                     path="/profile"
@@ -38,7 +42,10 @@ function AppContent() {
                         </ProtectedRoute>
                     }
                 />
+
+                <Route path="*" element={<NotFound />} />
             </Routes>
+            <Footer />
         </>
     );
 }

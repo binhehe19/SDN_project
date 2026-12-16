@@ -54,6 +54,19 @@ export const AuthProvider = ({ children }) => {
         return data;
     };
 
+    const register = async (form) => {
+        const res = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify(form)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Registration failed');
+        setCurrentUser(data.user);
+        return data;
+    };
+
     // Logout
     const logout = async () => {
         const res = await fetch('/api/auth/logout', {
@@ -68,9 +81,11 @@ export const AuthProvider = ({ children }) => {
         setCurrentUser(null);
     };
 
+    const updateCurrentUser = (user) => setCurrentUser(user);
+
     return (
         <AuthContext.Provider
-            value={{ currentUser, loading, login, logout }}
+            value={{ currentUser, loading, login, register, logout, updateCurrentUser }}
         >
             {children}
         </AuthContext.Provider>

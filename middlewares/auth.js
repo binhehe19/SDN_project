@@ -1,7 +1,10 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
-// Cấu hình dùng chung cho Cookie
+// ================================
+// COOKIE CONFIGURATION
+// ================================
+
 const cookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -9,7 +12,6 @@ const cookieOptions = {
     path: '/'
 };
 
-// Set JWT vào HttpOnly Cookie
 const setAuthCookie = (res, token) => {
     res.cookie('accessToken', token, {
         ...cookieOptions,
@@ -17,14 +19,18 @@ const setAuthCookie = (res, token) => {
     });
 };
 
-// Xóa JWT Cookie khi Logout
 const clearAuthCookie = (res) => {
     res.clearCookie('accessToken', cookieOptions);
 };
 
-// Load User cho các trang EJS
+
+// ================================
+// SHARED AUTHENTICATION MIDDLEWARE
+// ================================
+
 const loadUser = async (req, res, next) => {
     req.user = null;
+    req.userId = null;
     res.locals.currentUser = null;
 
     const token = req.cookies?.accessToken;
@@ -33,14 +39,20 @@ const loadUser = async (req, res, next) => {
         return next();
     }
 
+    let decoded;
+
     try {
-        const decoded = jwt.verify(
+        decoded = jwt.verify(
             token,
             process.env.JWT_SECRET
         );
+    } catch (error) {
+        return next();
+    }
 
+    try {
         const user = await User.findById(decoded.id)
-            .select('-password');
+            .select('-password -passwordResetToken -passwordResetExpires');
 
         if (user && user.isActive !== false) {
             req.userId = user._id.toString();
@@ -48,15 +60,18 @@ const loadUser = async (req, res, next) => {
             res.locals.currentUser = user;
         }
 
-    } catch (error) {
-        req.user = null;
-        res.locals.currentUser = null;
-    }
+        next();
 
-    next();
+    } catch (error) {
+        next(error);
+    }
 };
 
-// Middleware xác thực JWT cho API
+
+// ================================
+// REACT / REST API MIDDLEWARE
+// ================================
+
 const verifyToken = (req, res, next) => {
     if (!req.user) {
         return res.status(401).json({
@@ -67,7 +82,6 @@ const verifyToken = (req, res, next) => {
     next();
 };
 
-// Middleware phân quyền cho API
 const authorizeRole = (...allowedRoles) => {
     return (req, res, next) => {
         if (!req.user) {
@@ -86,10 +100,45 @@ const authorizeRole = (...allowedRoles) => {
     };
 };
 
+
+// ================================
+// EJS MIDDLEWARE - PIC 2 & PIC 3
+// ================================
+
+const auth = (req, res, next) => {
+    if (!req.user) {
+        return res.redirect('/auth/login');
+    }
+
+    next();
+};
+
+const isAdmin = (req, res, next) => {
+    if (!req.user) {
+        return res.redirect('/auth/login');
+    }
+
+    if (req.user.role !== 'admin') {
+        return res.status(403).render('error', {
+            title: '403',
+            message: 'Bạn không có quyền truy cập'
+        });
+    }
+
+    next();
+};
+
+
+// ================================
+// EXPORT
+// ================================
+
 module.exports = {
     loadUser,
     setAuthCookie,
     clearAuthCookie,
     verifyToken,
-    authorizeRole
+    authorizeRole,
+    auth,
+    isAdmin
 };
