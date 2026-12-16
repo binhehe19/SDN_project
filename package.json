@@ -9,14 +9,16 @@
     "seed": "node seeds/seed.js"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
-    "dotenv": "^16.4.5",
+    "cors": "^2.8.6",
+    "dotenv": "^16.6.1",
     "ejs": "^3.1.10",
-    "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
+    "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.3",
     "method-override": "^3.0.0",
-    "mongoose": "^8.9.0",
+    "mongoose": "^8.24.15",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.10.1"
   },
