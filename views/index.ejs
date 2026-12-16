@@ -2,7 +2,8 @@
 <div class="p-5 bg-light rounded-3 text-center">
   <h1>Hệ thống ôn thi bằng lái xe</h1>
   <p class="lead">Ôn luyện theo chủ đề, thi thử 25 câu / 19 phút, chú ý câu điểm liệt.</p>
-  <a href="/practice" class="btn btn-primary">Bắt đầu ôn luyện</a>  
+  <a href="/practice" class="btn btn-primary">Bắt đầu ôn luyện</a>
+  <a href="/exams" class="btn btn-success">Thi thử 25 câu</a>
   <% if (currentUser && currentUser.role === 'admin') { %>
     <a href="/admin/dashboard" class="btn btn-outline-primary">Dashboard quản trị</a>
   <% } %>
