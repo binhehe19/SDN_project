@@ -1,8 +1,8 @@
 const router = require('express').Router();
 const c = require('../controllers/adminResultController');
-const { auth, isAdmin } = require('../middlewares/auth');
+const { verifyToken, authorizeRole } = require('../middlewares/auth');
 
-router.use(auth, isAdmin);
+router.use(verifyToken, authorizeRole('admin'));
 router.get('/', c.list);
 
 module.exports = router;

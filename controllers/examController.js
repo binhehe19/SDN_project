@@ -1,9 +1,11 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const Exam = require('../models/Exam');
 const Question = require('../models/Question');
 const Category = require('../models/Category');
 const Result = require('../models/Result');
+const { attachExamMeta } = require('../utils/examHelper');
 
 // Tỉ lệ 25 câu theo 5 chủ đề GPLX chuẩn
 const CATEGORY_QUOTAS = new Map([
@@ -14,6 +16,22 @@ const CATEGORY_QUOTAS = new Map([
   ['sa hình', 6],
 ]);
 
+// Cache attemptId đã nộp trong 3 giờ để chống double-submit
+const submittedAttempts = new Map();
+const ATTEMPT_TTL_MS = 3 * 60 * 60 * 1000;
+
+function rememberAttempt(attemptId, resultId) {
+  const now = Date.now();
+  if (submittedAttempts.size > 500) {
+    for (const [key, value] of submittedAttempts.entries()) {
+      if (now - value.createdAt > ATTEMPT_TTL_MS) {
+        submittedAttempts.delete(key);
+      }
+    }
+  }
+  submittedAttempts.set(attemptId, { resultId: String(resultId), createdAt: now });
+}
+
 function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -22,9 +40,20 @@ function shuffle(arr) {
   return arr;
 }
 
+function sanitizeQuestionsForExam(questions) {
+  return questions.filter(Boolean).map((q) => ({
+    _id: q._id,
+    content: q.content,
+    image: q.image || '',
+    answers: Array.isArray(q.answers) ? q.answers : [],
+    category: q.category ? { _id: q.category._id, name: q.category.name } : null,
+    isCritical: Boolean(q.isCritical),
+  }));
+}
+
 // Tạo đề ngẫu nhiên 25 câu đúng tỉ lệ chủ đề và bắt buộc có câu điểm liệt bằng $sample
 async function buildRandomQuestions(targetTotal = 25) {
-  const categories = await Category.find();
+  const categories = await Category.find().lean();
   const quotaByCatId = new Map();
 
   for (const cat of categories) {
@@ -77,12 +106,14 @@ async function buildRandomQuestions(targetTotal = 25) {
   }
 
   shuffle(pickedDocs);
-  return Question.populate(pickedDocs, { path: 'category' });
+  return Question.populate(pickedDocs, { path: 'category', select: 'name' });
 }
 
-function signExamToken({ examId, questionIds, duration, passScore }) {
+function signExamToken({ userId, examId, questionIds, duration, passScore }) {
   return jwt.sign(
     {
+      attemptId: crypto.randomUUID(),
+      userId: String(userId),
       examId: examId ? String(examId) : null,
       questionIds: questionIds.map(String),
       startedAt: Date.now(),
@@ -94,11 +125,11 @@ function signExamToken({ examId, questionIds, duration, passScore }) {
   );
 }
 
-// Trang chính Thi thử: đề ngẫu nhiên + danh sách đề cố định đang bật
+// Trang chính Thi thử: đề ngẫu nhiên + danh sách đề cố định đang bật + thống kê user
 exports.index = async (req, res, next) => {
   try {
     const [fixedExams, totalQuestions, totalCritical, historyCount, passedCount, wrongAgg] = await Promise.all([
-      Exam.find({ type: 'fixed', isActive: true }).sort({ createdAt: -1 }),
+      Exam.find({ type: 'fixed', isActive: true }).sort({ createdAt: -1 }).lean(),
       Question.countDocuments(),
       Question.countDocuments({ isCritical: true }),
       Result.countDocuments({ user: req.user._id }),
@@ -112,17 +143,24 @@ exports.index = async (req, res, next) => {
       ]),
     ]);
 
-    res.render('exams/index', {
-      title: 'Thi thử GPLX',
-      fixedExams,
-      totalQuestions,
-      totalCritical,
-      historyCount,
-      passedCount,
-      wrongQuestionCount: wrongAgg[0] ? wrongAgg[0].total : 0,
+    return res.json({
+      fixedExams: fixedExams.map((exam) => ({
+        _id: exam._id,
+        title: exam.title,
+        questionCount: Array.isArray(exam.questions) ? exam.questions.length : 0,
+        duration: exam.duration || 19,
+        passScore: Math.min(exam.passScore || 21, Array.isArray(exam.questions) ? exam.questions.length : 0),
+      })),
+      stats: {
+        totalQuestions,
+        totalCritical,
+        historyCount,
+        passedCount,
+        wrongQuestionCount: wrongAgg[0] ? wrongAgg[0].total : 0,
+      },
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
@@ -131,29 +169,32 @@ exports.takeRandom = async (req, res, next) => {
   try {
     const questions = await buildRandomQuestions(25);
     if (!questions.length) {
-      return res.redirect('/exams?message=' + encodeURIComponent('Ngân hàng câu hỏi hiện đang trống'));
+      return res.status(400).json({ message: 'Ngân hàng câu hỏi hiện đang trống.' });
     }
 
+    const safeQuestions = sanitizeQuestionsForExam(questions);
     const duration = 19;
-    const passScore = Math.min(21, questions.length);
+    const passScore = Math.min(21, safeQuestions.length);
     const examToken = signExamToken({
+      userId: req.user._id,
       examId: null,
-      questionIds: questions.map((q) => q._id),
+      questionIds: safeQuestions.map((q) => q._id),
       duration,
       passScore,
     });
 
-    res.render('exams/take', {
-      title: 'Thi thử đề ngẫu nhiên',
+    return res.json({
+      examId: null,
+      examType: 'random',
       examTitle: 'Đề thi ngẫu nhiên',
-      examSubtitle: `${questions.length} câu hỏi chuẩn tỉ lệ chủ đề • Có câu điểm liệt`,
-      questions,
+      examSubtitle: `${safeQuestions.length} câu hỏi chuẩn tỉ lệ chủ đề • Có câu điểm liệt`,
+      questions: safeQuestions,
       duration,
       passScore,
       examToken,
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
@@ -161,34 +202,44 @@ exports.takeRandom = async (req, res, next) => {
 exports.takeFixed = async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.redirect('/exams?message=' + encodeURIComponent('Đề thi không hợp lệ'));
+      return res.status(400).json({ message: 'Mã đề thi không hợp lệ.' });
     }
+
     const exam = await Exam.findOne({ _id: req.params.id, type: 'fixed', isActive: true })
-      .populate({ path: 'questions', populate: { path: 'category' } });
+      .populate({ path: 'questions', populate: { path: 'category', select: 'name' } })
+      .lean();
 
-    if (!exam || !exam.questions.length) {
-      return res.redirect('/exams?message=' + encodeURIComponent('Đề thi không tồn tại hoặc đang tạm khóa'));
+    if (!exam) {
+      return res.status(404).json({ message: 'Đề thi không tồn tại hoặc đang tạm khóa.' });
     }
 
-    const passScore = Math.min(exam.passScore || 21, exam.questions.length);
+    const safeQuestions = sanitizeQuestionsForExam(exam.questions || []);
+    if (!safeQuestions.length) {
+      return res.status(400).json({ message: 'Đề thi hiện không còn câu hỏi hợp lệ.' });
+    }
+
+    const duration = exam.duration || 19;
+    const passScore = Math.min(exam.passScore || 21, safeQuestions.length);
     const examToken = signExamToken({
+      userId: req.user._id,
       examId: exam._id,
-      questionIds: exam.questions.map((q) => q._id),
-      duration: exam.duration || 19,
+      questionIds: safeQuestions.map((q) => q._id),
+      duration,
       passScore,
     });
 
-    res.render('exams/take', {
-      title: exam.title,
+    return res.json({
+      examId: exam._id,
+      examType: 'fixed',
       examTitle: exam.title,
-      examSubtitle: `Đề thi cố định • ${exam.questions.length} câu • Đạt từ ${passScore}/${exam.questions.length}`,
-      questions: exam.questions,
-      duration: exam.duration || 19,
+      examSubtitle: `Đề thi cố định • ${safeQuestions.length} câu • Đạt từ ${passScore}/${safeQuestions.length}`,
+      questions: safeQuestions,
+      duration,
       passScore,
       examToken,
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
@@ -199,15 +250,28 @@ exports.submit = async (req, res, next) => {
     try {
       payload = jwt.verify(req.body.examToken, process.env.JWT_SECRET);
     } catch (e) {
-      return res.redirect('/exams?message=' + encodeURIComponent('Phiên làm bài không hợp lệ hoặc đã hết hạn'));
+      return res.status(400).json({ message: 'Phiên làm bài không hợp lệ hoặc đã hết hạn.' });
+    }
+
+    if (payload.userId && String(payload.userId) !== String(req.userId)) {
+      return res.status(403).json({ message: 'Phiên làm bài không thuộc tài khoản hiện tại.' });
+    }
+
+    if (payload.attemptId && submittedAttempts.has(payload.attemptId)) {
+      const existing = submittedAttempts.get(payload.attemptId);
+      return res.status(200).json({
+        message: 'Bài thi này đã được nộp trước đó.',
+        resultId: existing.resultId,
+        duplicate: true,
+      });
     }
 
     const questionIds = Array.isArray(payload.questionIds) ? payload.questionIds : [];
     if (!questionIds.length) {
-      return res.redirect('/exams?message=' + encodeURIComponent('Không có dữ liệu câu hỏi để chấm'));
+      return res.status(400).json({ message: 'Không có dữ liệu câu hỏi để chấm.' });
     }
 
-    const docs = await Question.find({ _id: { $in: questionIds } });
+    const docs = await Question.find({ _id: { $in: questionIds } }).lean();
     const questionMap = new Map(docs.map((q) => [String(q._id), q]));
     const submitted = req.body.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
 
@@ -220,7 +284,7 @@ exports.submit = async (req, res, next) => {
       if (!q) continue;
 
       const raw = submitted[String(qId)];
-      const parsed = raw !== undefined && raw !== '' ? Number(raw) : -1;
+      const parsed = raw !== undefined && raw !== null && raw !== '' ? Number(raw) : -1;
       const selectedIndex = Number.isInteger(parsed) && parsed >= 0 && parsed < q.answers.length ? parsed : -1;
       const isCorrect = selectedIndex === q.correctIndex;
 
@@ -235,6 +299,10 @@ exports.submit = async (req, res, next) => {
     }
 
     const total = gradedAnswers.length;
+    if (!total) {
+      return res.status(400).json({ message: 'Không tìm thấy câu hỏi hợp lệ để chấm điểm.' });
+    }
+
     const passScore = Math.min(payload.passScore || 21, total);
     const isPassed = score >= passScore && !failedByCritical;
 
@@ -253,9 +321,16 @@ exports.submit = async (req, res, next) => {
       timeSpent,
     });
 
-    res.redirect(`/exams/results/${result._id}`);
+    if (payload.attemptId) {
+      rememberAttempt(payload.attemptId, result._id);
+    }
+
+    return res.status(201).json({
+      message: 'Nộp bài thành công.',
+      resultId: result._id,
+    });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
@@ -263,34 +338,40 @@ exports.submit = async (req, res, next) => {
 exports.resultDetail = async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.status(404).render('error', { title: '404', message: 'Không tìm thấy kết quả thi' });
+      return res.status(404).json({ message: 'Không tìm thấy kết quả thi.' });
     }
-    const result = await Result.findById(req.params.id)
+
+    const rawResult = await Result.findById(req.params.id)
       .populate('user', 'username email')
-      .populate('exam', 'title duration passScore type')
-      .populate({ path: 'answers.question', populate: { path: 'category' } });
+      .populate({ path: 'answers.question', populate: { path: 'category', select: 'name' } })
+      .lean();
 
-    if (!result) {
-      return res.status(404).render('error', { title: '404', message: 'Không tìm thấy kết quả thi' });
+    if (!rawResult) {
+      return res.status(404).json({ message: 'Không tìm thấy kết quả thi.' });
     }
 
-    const isOwner = String(result.user._id) === String(req.user._id);
+    const ownerId = rawResult.user ? String(rawResult.user._id) : null;
+    const isOwner = ownerId === String(req.user._id);
     if (!isOwner && req.user.role !== 'admin') {
-      return res.status(403).render('error', { title: '403', message: 'Bạn không có quyền xem kết quả này' });
+      return res.status(403).json({ message: 'Bạn không có quyền xem kết quả này.' });
     }
 
-    const wrongCount = result.answers.filter((a) => !a.isCorrect).length;
-    const skippedCount = result.answers.filter((a) => a.selectedIndex === -1).length;
+    const [result] = await attachExamMeta([rawResult]);
+    const answers = result.answers || [];
+    const wrongCount = answers.filter((a) => !a.isCorrect).length;
+    const skippedCount = answers.filter((a) => a.selectedIndex === -1).length;
+    const wrongAnsweredCount = wrongCount - skippedCount;
 
-    res.render('exams/result', {
-      title: 'Kết quả bài thi',
+    return res.json({
       result,
+      correctCount: result.score,
       wrongCount,
+      wrongAnsweredCount,
       skippedCount,
       isAdminView: !isOwner && req.user.role === 'admin',
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
@@ -299,28 +380,37 @@ exports.history = async (req, res, next) => {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = 10;
-    const filter = { user: req.user._id };
+    const status = req.query.status || '';
 
-    const [results, total, passedTotal] = await Promise.all([
+    const baseFilter = { user: req.user._id };
+    const filter = { ...baseFilter };
+    if (status === 'passed') filter.isPassed = true;
+    if (status === 'failed') filter.isPassed = false;
+
+    const [rawResults, total, totalAll, passedTotal] = await Promise.all([
       Result.find(filter)
-        .populate('exam', 'title type')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
-        .limit(limit),
+        .limit(limit)
+        .lean(),
       Result.countDocuments(filter),
-      Result.countDocuments({ ...filter, isPassed: true }),
+      Result.countDocuments(baseFilter),
+      Result.countDocuments({ ...baseFilter, isPassed: true }),
     ]);
 
-    res.render('exams/history', {
-      title: 'Lịch sử thi của tôi',
+    const results = await attachExamMeta(rawResults);
+
+    return res.json({
       results,
       total,
+      totalAll,
       passedTotal,
       page,
+      limit,
       totalPages: Math.ceil(total / limit) || 1,
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
@@ -328,7 +418,7 @@ exports.history = async (req, res, next) => {
 exports.wrongQuestions = async (req, res, next) => {
   try {
     const selectedCategory = req.query.category || '';
-    const categories = await Category.find();
+    const categories = await Category.find().sort({ name: 1 }).lean();
 
     const pipeline = [
       { $match: { user: req.user._id } },
@@ -357,88 +447,13 @@ exports.wrongQuestions = async (req, res, next) => {
 
     const items = await Result.aggregate(pipeline);
 
-    res.render('exams/wrong-questions', {
-      title: 'Ôn lại câu sai',
+    return res.json({
       items,
       categories,
       selectedCategory,
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
-// Bảng xếp hạng: ưu tiên Đạt, điểm cao, thời gian làm bài nhanh
-exports.leaderboard = async (req, res, next) => {
-  try {
-    const examFilter = req.query.exam || 'all';
-    const mode = req.query.mode === 'attempts' ? 'attempts' : 'best';
-    const exams = await Exam.find({ type: 'fixed' }).sort({ title: 1 });
-
-    const matchStage = {};
-    if (examFilter === 'random') {
-      matchStage.exam = null;
-    } else if (examFilter !== 'all' && mongoose.isValidObjectId(examFilter)) {
-      matchStage.exam = new mongoose.Types.ObjectId(examFilter);
-    }
-
-    const basePipeline = [
-      { $match: matchStage },
-      { $sort: { isPassed: -1, score: -1, timeSpent: 1, createdAt: 1 } },
-    ];
-
-    if (mode === 'best') {
-      basePipeline.push({
-        $group: {
-          _id: '$user',
-          resultId: { $first: '$_id' },
-          user: { $first: '$user' },
-          exam: { $first: '$exam' },
-          score: { $first: '$score' },
-          total: { $first: '$total' },
-          isPassed: { $first: '$isPassed' },
-          failedByCritical: { $first: '$failedByCritical' },
-          timeSpent: { $first: '$timeSpent' },
-          createdAt: { $first: '$createdAt' },
-          attempts: { $sum: 1 },
-        },
-      });
-      basePipeline.push({ $sort: { isPassed: -1, score: -1, timeSpent: 1, createdAt: 1 } });
-    } else {
-      basePipeline.push({
-        $project: {
-          resultId: '$_id',
-          user: 1,
-          exam: 1,
-          score: 1,
-          total: 1,
-          isPassed: 1,
-          failedByCritical: 1,
-          timeSpent: 1,
-          createdAt: 1,
-          attempts: { $literal: 1 },
-        },
-      });
-    }
-
-    basePipeline.push(
-      { $limit: 20 },
-      { $lookup: { from: 'users', localField: 'user', foreignField: '_id', as: 'userDoc' } },
-      { $unwind: '$userDoc' },
-      { $lookup: { from: 'exams', localField: 'exam', foreignField: '_id', as: 'examDoc' } },
-      { $unwind: { path: '$examDoc', preserveNullAndEmptyArrays: true } }
-    );
-
-    const rankings = await Result.aggregate(basePipeline);
-
-    res.render('exams/leaderboard', {
-      title: 'Bảng xếp hạng',
-      rankings,
-      exams,
-      examFilter,
-      mode,
-    });
-  } catch (err) {
-    next(err);
-  }
-};

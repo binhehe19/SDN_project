@@ -7,7 +7,42 @@ const Result = require('../models/Result');
 function normalizeSelectedIds(raw) {
   if (!raw) return [];
   const arr = Array.isArray(raw) ? raw : [raw];
-  return [...new Set(arr.filter((id) => mongoose.isValidObjectId(id)))];
+  return [...new Set(arr.filter((id) => mongoose.isValidObjectId(id)).map(String))];
+}
+
+function validateExamPayload(body) {
+  const errors = [];
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const duration = Number(body.duration);
+  const passScore = Number(body.passScore);
+  const selectedIds = normalizeSelectedIds(body.questions);
+  const isActive = Boolean(body.isActive);
+
+  if (!title) {
+    errors.push('Vui lòng nhập tên đề thi.');
+  }
+  if (!Number.isInteger(duration) || duration < 1) {
+    errors.push('Thời gian làm bài phải là số nguyên lớn hơn hoặc bằng 1 phút.');
+  }
+  if (selectedIds.length === 0) {
+    errors.push('Vui lòng chọn ít nhất 1 câu hỏi từ ngân hàng.');
+  }
+  if (!Number.isInteger(passScore) || passScore < 1) {
+    errors.push('Điểm đạt phải là số nguyên lớn hơn hoặc bằng 1.');
+  } else if (selectedIds.length > 0 && passScore > selectedIds.length) {
+    errors.push(`Điểm đạt (${passScore}) không được vượt quá số câu đã chọn (${selectedIds.length}).`);
+  }
+
+  return {
+    errors,
+    data: {
+      title,
+      questions: selectedIds,
+      duration,
+      passScore,
+      isActive,
+    },
+  };
 }
 
 // Danh sách đề thi cố định
@@ -19,108 +54,99 @@ exports.list = async (req, res, next) => {
     if (status === 'active') filter.isActive = true;
     if (status === 'inactive') filter.isActive = false;
 
-    const exams = await Exam.find(filter).sort({ createdAt: -1 });
-    const attemptCounts = await Result.aggregate([
-      { $match: { exam: { $in: exams.map((e) => e._id) } } },
-      { $group: { _id: '$exam', count: { $sum: 1 } } },
-    ]);
-    const countMap = new Map(attemptCounts.map((c) => [String(c._id), c.count]));
+    const exams = await Exam.find(filter).sort({ createdAt: -1 }).lean();
+    const attemptCounts = exams.length
+      ? await Result.aggregate([
+          { $match: { exam: { $in: exams.map((e) => e._id) } } },
+          { $group: { _id: '$exam', count: { $sum: 1 } } },
+        ])
+      : [];
 
-    res.render('admin/exams/index', {
-      title: 'Quản lý đề thi cố định',
-      exams,
-      countMap,
-      query: req.query,
+    const countMap = Object.fromEntries(attemptCounts.map((c) => [String(c._id), c.count]));
+
+    return res.json({
+      exams: exams.map((exam) => ({
+        ...exam,
+        questionCount: Array.isArray(exam.questions) ? exam.questions.length : 0,
+        attemptCount: countMap[String(exam._id)] || 0,
+      })),
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
-// Form tạo đề cố định (chọn câu từ ngân hàng)
-exports.getCreate = async (req, res, next) => {
+// Ngân hàng câu hỏi + chủ đề cho form tạo/sửa đề cố định
+exports.getBank = async (req, res, next) => {
   try {
     const [questions, categories] = await Promise.all([
-      Question.find().populate('category').sort({ category: 1, createdAt: -1 }),
-      Category.find().sort({ name: 1 }),
+      Question.find().populate('category', 'name').sort({ category: 1, createdAt: -1 }).lean(),
+      Category.find().sort({ name: 1 }).lean(),
     ]);
 
-    res.render('admin/exams/form', {
-      title: 'Tạo đề thi cố định',
-      exam: null,
+    return res.json({ questions, categories });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+// Chi tiết đề cố định + ngân hàng câu hỏi để sửa
+exports.getOne = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Mã đề thi không hợp lệ.' });
+    }
+
+    const [exam, questions, categories] = await Promise.all([
+      Exam.findOne({ _id: req.params.id, type: 'fixed' }).lean(),
+      Question.find().populate('category', 'name').sort({ category: 1, createdAt: -1 }).lean(),
+      Category.find().sort({ name: 1 }).lean(),
+    ]);
+
+    if (!exam) {
+      return res.status(404).json({ message: 'Không tìm thấy đề thi cố định.' });
+    }
+
+    return res.json({
+      exam: {
+        ...exam,
+        questions: (exam.questions || []).map(String),
+      },
       questions,
       categories,
-      selectedSet: new Set(),
-      error: null,
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
 // Tạo đề thi cố định mới
 exports.postCreate = async (req, res, next) => {
   try {
-    const selectedIds = normalizeSelectedIds(req.body.questions);
-    const title = (req.body.title || '').trim();
-    const duration = Math.max(1, parseInt(req.body.duration, 10) || 19);
-    const passScore = Math.max(1, parseInt(req.body.passScore, 10) || 21);
-    const isActive = req.body.isActive === 'on';
+    const { errors, data } = validateExamPayload(req.body);
+    if (errors.length > 0) {
+      return res.status(400).json({ message: errors[0], errors });
+    }
 
-    if (!title || selectedIds.length === 0) {
-      const [questions, categories] = await Promise.all([
-        Question.find().populate('category').sort({ category: 1, createdAt: -1 }),
-        Category.find().sort({ name: 1 }),
-      ]);
-      return res.render('admin/exams/form', {
-        title: 'Tạo đề thi cố định',
-        exam: { title, duration, passScore, isActive },
-        questions,
-        categories,
-        selectedSet: new Set(selectedIds),
-        error: !title ? 'Vui lòng nhập tên đề thi' : 'Vui lòng chọn ít nhất 1 câu hỏi từ ngân hàng',
+    const existingQuestions = await Question.countDocuments({ _id: { $in: data.questions } });
+    if (existingQuestions !== data.questions.length) {
+      return res.status(400).json({
+        message: 'Một số câu hỏi được chọn không tồn tại trong ngân hàng.',
+        errors: ['Một số câu hỏi được chọn không tồn tại trong ngân hàng.'],
       });
     }
 
-    await Exam.create({
-      title,
-      questions: selectedIds,
-      duration,
-      passScore: Math.min(passScore, selectedIds.length),
+    const exam = await Exam.create({
+      ...data,
       type: 'fixed',
-      isActive,
     });
 
-    res.redirect('/admin/exams?message=' + encodeURIComponent('Đã tạo đề thi cố định mới'));
-  } catch (err) {
-    next(err);
-  }
-};
-
-// Form sửa đề cố định
-exports.getEdit = async (req, res, next) => {
-  try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.redirect('/admin/exams');
-    }
-    const [exam, questions, categories] = await Promise.all([
-      Exam.findOne({ _id: req.params.id, type: 'fixed' }),
-      Question.find().populate('category').sort({ category: 1, createdAt: -1 }),
-      Category.find().sort({ name: 1 }),
-    ]);
-
-    if (!exam) return res.redirect('/admin/exams');
-
-    res.render('admin/exams/form', {
-      title: 'Sửa đề thi cố định',
+    return res.status(201).json({
+      message: 'Đã tạo đề thi cố định mới.',
       exam,
-      questions,
-      categories,
-      selectedSet: new Set(exam.questions.map(String)),
-      error: null,
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
@@ -128,71 +154,79 @@ exports.getEdit = async (req, res, next) => {
 exports.putEdit = async (req, res, next) => {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) {
-      return res.redirect('/admin/exams');
+      return res.status(400).json({ message: 'Mã đề thi không hợp lệ.' });
     }
-    const selectedIds = normalizeSelectedIds(req.body.questions);
-    const title = (req.body.title || '').trim();
-    const duration = Math.max(1, parseInt(req.body.duration, 10) || 19);
-    const passScore = Math.max(1, parseInt(req.body.passScore, 10) || 21);
-    const isActive = req.body.isActive === 'on';
 
-    if (!title || selectedIds.length === 0) {
-      const [questions, categories] = await Promise.all([
-        Question.find().populate('category').sort({ category: 1, createdAt: -1 }),
-        Category.find().sort({ name: 1 }),
-      ]);
-      return res.render('admin/exams/form', {
-        title: 'Sửa đề thi cố định',
-        exam: { _id: req.params.id, title, duration, passScore, isActive },
-        questions,
-        categories,
-        selectedSet: new Set(selectedIds),
-        error: !title ? 'Vui lòng nhập tên đề thi' : 'Vui lòng chọn ít nhất 1 câu hỏi từ ngân hàng',
+    const { errors, data } = validateExamPayload(req.body);
+    if (errors.length > 0) {
+      return res.status(400).json({ message: errors[0], errors });
+    }
+
+    const existingQuestions = await Question.countDocuments({ _id: { $in: data.questions } });
+    if (existingQuestions !== data.questions.length) {
+      return res.status(400).json({
+        message: 'Một số câu hỏi được chọn không tồn tại trong ngân hàng.',
+        errors: ['Một số câu hỏi được chọn không tồn tại trong ngân hàng.'],
       });
     }
 
-    await Exam.findOneAndUpdate(
+    const exam = await Exam.findOneAndUpdate(
       { _id: req.params.id, type: 'fixed' },
-      {
-        title,
-        questions: selectedIds,
-        duration,
-        passScore: Math.min(passScore, selectedIds.length),
-        isActive,
-      },
-      { runValidators: true }
+      data,
+      { new: true, runValidators: true }
     );
 
-    res.redirect('/admin/exams?message=' + encodeURIComponent('Đã cập nhật đề thi'));
+    if (!exam) {
+      return res.status(404).json({ message: 'Không tìm thấy đề thi cố định.' });
+    }
+
+    return res.json({
+      message: 'Đã cập nhật đề thi.',
+      exam,
+    });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
 // Bật / tắt đề thi nhanh
 exports.toggle = async (req, res, next) => {
   try {
-    if (mongoose.isValidObjectId(req.params.id)) {
-      const exam = await Exam.findOne({ _id: req.params.id, type: 'fixed' });
-      if (exam) {
-        exam.isActive = !exam.isActive;
-        await exam.save();
-      }
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Mã đề thi không hợp lệ.' });
     }
-    res.redirect('/admin/exams');
+
+    const exam = await Exam.findOne({ _id: req.params.id, type: 'fixed' });
+    if (!exam) {
+      return res.status(404).json({ message: 'Không tìm thấy đề thi cố định.' });
+    }
+
+    exam.isActive = !exam.isActive;
+    await exam.save();
+
+    return res.json({
+      message: exam.isActive ? 'Đã bật đề thi.' : 'Đã tắt đề thi.',
+      exam,
+    });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
 
 // Xóa đề thi cố định
 exports.remove = async (req, res, next) => {
   try {
-    if (mongoose.isValidObjectId(req.params.id)) {
-      await Exam.findOneAndDelete({ _id: req.params.id, type: 'fixed' });
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Mã đề thi không hợp lệ.' });
     }
-    res.redirect('/admin/exams?message=' + encodeURIComponent('Đã xóa đề thi'));
+
+    const exam = await Exam.findOneAndDelete({ _id: req.params.id, type: 'fixed' });
+    if (!exam) {
+      return res.status(404).json({ message: 'Không tìm thấy đề thi cố định.' });
+    }
+
+    return res.json({ message: 'Đã xóa đề thi.' });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };
