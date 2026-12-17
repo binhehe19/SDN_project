@@ -220,7 +220,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
         return res.json({ message: genericMessage });
     } catch (error) {
         console.error('Password reset email error:', error.message);
-        if (email) await User.updateOne({ email }, { $set: { passwordResetToken: null, passwordResetExpires: null } }).catch(() => {});
+        if (email) await User.updateOne({ email }, { $set: { passwordResetToken: null, passwordResetExpires: null } }).catch(() => { });
         return res.status(503).json({ message: 'Không thể gửi email lúc này. Vui lòng thử lại sau.' });
     }
 });

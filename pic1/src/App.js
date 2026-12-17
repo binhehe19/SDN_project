@@ -11,6 +11,7 @@ import Register from './pages/Register';
 import NotFound from './pages/404';
 import ErrorPage from './pages/Error';
 import Footer from './commons/Footer';
+import UserMana from './pages/UsersMana';
 
 function AppContent() {
     return (
@@ -30,6 +31,14 @@ function AppContent() {
                     element={
                         <ProtectedRoute>
                             <Profile />
+                        </ProtectedRoute>
+                    }
+                />
+                <Route
+                    path="/admin/users"
+                    element={
+                        <ProtectedRoute role="admin">
+                            <UserMana />
                         </ProtectedRoute>
                     }
                 />
