@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema({
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
   avatar: { type: String, default: '' },
   isActive: { type: Boolean, default: true },
+  lockReason: { type: String, default: '', maxlength: 500, trim: true },
   passwordResetToken: { type: String, default: null },
   passwordResetExpires: { type: Date, default: null },
 }, { timestamps: true });

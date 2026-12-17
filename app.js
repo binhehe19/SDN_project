@@ -32,6 +32,7 @@ const publicUser = (user) => ({
     role: user.role,
     avatar: user.avatar || '',
     isActive: user.isActive,
+    lockReason: user.lockReason || '',
     createdAt: user.createdAt,
 });
 
@@ -107,7 +108,9 @@ app.post('/api/auth/login', async (req, res) => {
 
         if (user.isActive === false) {
             return res.status(403).json({
-                message: 'Account is disabled'
+                message: user.lockReason
+                    ? `Tài khoản đã bị khóa. Lý do: ${user.lockReason}`
+                    : 'Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.'
             });
         }
 
@@ -347,9 +350,18 @@ app.get('/api/admin/users', ...adminOnly, async (req, res) => {
 app.patch('/api/admin/users/:id/status', ...adminOnly, async (req, res) => {
     try {
         const { isActive } = req.body;
+        const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+
         if (typeof isActive !== 'boolean') return res.status(400).json({ message: 'Trạng thái tài khoản không hợp lệ.' });
         if (String(req.params.id) === req.userId && !isActive) return res.status(400).json({ message: 'Bạn không thể tự khóa tài khoản của mình.' });
-        const user = await User.findByIdAndUpdate(req.params.id, { isActive }, { new: true, runValidators: true }).select('-password -passwordResetToken -passwordResetExpires');
+        if (!isActive && !reason) return res.status(400).json({ message: 'Vui lòng nhập lý do khóa tài khoản.' });
+        if (reason.length > 500) return res.status(400).json({ message: 'Lý do khóa không được vượt quá 500 ký tự.' });
+
+        const user = await User.findByIdAndUpdate(
+            req.params.id,
+            { isActive, lockReason: isActive ? '' : reason },
+            { new: true, runValidators: true }
+        ).select('-password -passwordResetToken -passwordResetExpires');
         if (!user) return res.status(404).json({ message: 'Không tìm thấy người dùng.' });
         return res.json({ message: 'Cập nhật trạng thái thành công.', user: publicUser(user) });
     } catch (error) {

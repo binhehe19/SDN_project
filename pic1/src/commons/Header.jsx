@@ -4,6 +4,7 @@ import {
     useInRouterContext
 } from 'react-router-dom';
 import { useAuth } from './AuthContext';
+import { AiFillApple } from "react-icons/ai";
 
 const REACT_URL = 'http://localhost:3000';
 const EJS_URL = 'http://localhost:3001';
@@ -59,6 +60,7 @@ const Header = ({ embedded = false, flash = null }) => {
                         className="navbar-brand"
                         to="/"
                     >
+                        <AiFillApple />
                         Ôn thi GPLX
                     </HeaderLink>
 

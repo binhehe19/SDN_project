@@ -16,6 +16,7 @@ const UsersMana = () => {
     const [busyUser, setBusyUser] = useState('');
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
+    const [reasonText, setReasonText] = useState({});
 
     useEffect(() => {
         const loadUsers = async () => {
@@ -67,6 +68,7 @@ const UsersMana = () => {
             const data = await response.json();
             if (!response.ok) throw new Error(data.message || 'Không thể cập nhật người dùng.');
 
+            setReasonText((reasons) => ({ ...reasons, [user.id]: '' }));
             setMessage(successMessage);
             setReload((value) => value + 1);
         } catch (err) {
@@ -74,6 +76,25 @@ const UsersMana = () => {
         } finally {
             setBusyUser('');
         }
+    };
+
+    const toggleUserStatus = (user) => {
+        const isActive = !user.isActive;
+        const reason = (reasonText[user.id] || '').trim();
+
+        if (!isActive && !reason) {
+            setError('Vui lòng nhập lý do khóa tài khoản.');
+            return;
+        }
+
+        updateUser(
+            user,
+            'status',
+            { isActive, reason: isActive ? '' : reason },
+            isActive
+                ? `Đã mở khóa tài khoản ${user.username}.`
+                : `Đã khóa tài khoản ${user.username}.`
+        );
     };
 
     return (
@@ -131,6 +152,7 @@ const UsersMana = () => {
                                         <th>Email</th>
                                         <th>Quyền</th>
                                         <th>Trạng thái</th>
+                                        <th>Lý do khóa</th>
                                         <th className="text-end">Thao tác</th>
                                     </tr>
                                 </thead>
@@ -138,7 +160,7 @@ const UsersMana = () => {
                                     {users.map((user) => {
                                         const isSelf = String(user.id) === String(currentUser?.id);
                                         const isBusy = busyUser === user.id;
-
+                                        const isAdmin = String(user.role) === 'admin';
                                         return (
                                             <tr key={user.id}>
                                                 <td>
@@ -150,7 +172,7 @@ const UsersMana = () => {
                                                     <Form.Select
                                                         size="sm"
                                                         value={user.role}
-                                                        disabled={isSelf || isBusy}
+                                                        disabled={isSelf || isBusy || isAdmin || !user.isActive}
                                                         aria-label={`Quyền của ${user.username}`}
                                                         onChange={(event) => updateUser(
                                                             user,
@@ -164,19 +186,29 @@ const UsersMana = () => {
                                                     </Form.Select>
                                                 </td>
                                                 <td>{user.isActive ? 'Đang hoạt động' : 'Đã khóa'}</td>
+                                                <td>{user.isActive ? '—' : user.lockReason || 'Đang không ghi nhận có lý do.'}</td>
                                                 <td className="text-end">
+                                                    {user.isActive && (
+                                                        <Form.Control
+                                                            as="textarea"
+                                                            rows={2}
+                                                            maxLength={500}
+                                                            className="mb-2"
+                                                            value={reasonText[user.id] || ''}
+                                                            placeholder="Lý do khóa tài khoản"
+                                                            aria-label={`Lý do khóa ${user.username}`}
+                                                            onChange={(event) => setReasonText((reasons) => ({
+                                                                ...reasons,
+                                                                [user.id]: event.target.value,
+                                                            }))}
+                                                            hidden={isSelf || isAdmin || isBusy || !user.isActive}
+                                                        />
+                                                    )}
                                                     <Button
                                                         size="sm"
                                                         variant={user.isActive ? 'outline-danger' : 'outline-success'}
-                                                        disabled={isSelf || isBusy}
-                                                        onClick={() => updateUser(
-                                                            user,
-                                                            'status',
-                                                            { isActive: !user.isActive },
-                                                            user.isActive
-                                                                ? `Đã khóa tài khoản ${user.username}.`
-                                                                : `Đã mở khóa tài khoản ${user.username}.`
-                                                        )}
+                                                        disabled={isSelf || isBusy || isAdmin}
+                                                        onClick={() => toggleUserStatus(user)}
                                                     >
                                                         {isBusy ? 'Đang lưu...' : user.isActive ? 'Khóa' : 'Mở khóa'}
                                                     </Button>
@@ -185,7 +217,7 @@ const UsersMana = () => {
                                         );
                                     })}
                                     {!users.length && (
-                                        <tr><td colSpan="5" className="text-center text-secondary py-4">Không tìm thấy người dùng.</td></tr>
+                                        <tr><td colSpan="6" className="text-center text-secondary py-4">Không tìm thấy người dùng.</td></tr>
                                     )}
                                 </tbody>
                             </Table>

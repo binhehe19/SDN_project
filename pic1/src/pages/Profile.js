@@ -72,7 +72,7 @@ const Profile = () => {
                     <Card className="border-0 shadow-sm h-100"><Card.Body className="p-4">
                         <h2 className="h5 fw-bold">Thông tin cá nhân</h2><p className="text-secondary small">Thông tin cơ bản trên tài khoản của bạn.</p>
                         <div className="d-flex align-items-center gap-3 py-3 mb-3 border-bottom">
-                            {profile.avatar ? <img className="profile-avatar" src={profile.avatar.startsWith('http') ? profile.avatar : `http://localhost:3001${profile.avatar}`} alt="Ảnh đại diện" /> : <div className="profile-avatar profile-avatar-placeholder">{(profile.username || 'U').slice(0, 1).toUpperCase()}</div>}
+                            {profile.avatar ? <img className="profile-avatar" width={300} src={profile.avatar.startsWith('http') ? profile.avatar : `http://localhost:3001${profile.avatar}`} alt="Ảnh đại diện" /> : <div className="profile-avatar profile-avatar-placeholder">{(profile.username || 'U').slice(0, 1).toUpperCase()}</div>}
                             <div><div className="fw-semibold">Ảnh đại diện</div><div className="text-secondary small mb-2">JPG, PNG hoặc WEBP · Tối đa 2 MB</div><Form.Label htmlFor="avatarFile" className="btn btn-sm btn-outline-primary mb-0">Tải ảnh mới</Form.Label><Form.Control id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="d-none" onChange={uploadAvatar} disabled={busy} /></div>
                         </div>
                         <Form onSubmit={updateProfile}>
