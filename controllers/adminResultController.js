@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Result = require('../models/Result');
 const User = require('../models/User');
 const Exam = require('../models/Exam');
+const { attachExamMeta } = require('../utils/examHelper');
 
 // Admin xem kết quả thi của tất cả user, lọc theo user, đề hoặc ngày
 exports.list = async (req, res, next) => {
@@ -23,37 +24,42 @@ exports.list = async (req, res, next) => {
     if (status === 'failed') filter.isPassed = false;
 
     if (date) {
-      const start = new Date(`${date}T00:00:00`);
-      if (!Number.isNaN(start.getTime())) {
-        const end = new Date(start);
-        end.setDate(end.getDate() + 1);
-        filter.createdAt = { $gte: start, $lt: end };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({ message: 'Định dạng ngày lọc không hợp lệ.' });
       }
+      const start = new Date(`${date}T00:00:00`);
+      if (Number.isNaN(start.getTime())) {
+        return res.status(400).json({ message: 'Ngày lọc không hợp lệ.' });
+      }
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      filter.createdAt = { $gte: start, $lt: end };
     }
 
-    const [results, total, users, exams] = await Promise.all([
+    const [rawResults, total, users, exams] = await Promise.all([
       Result.find(filter)
         .populate('user', 'username email')
-        .populate('exam', 'title type')
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
-        .limit(limit),
+        .limit(limit)
+        .lean(),
       Result.countDocuments(filter),
-      User.find().select('username email').sort({ username: 1 }),
-      Exam.find({ type: 'fixed' }).select('title').sort({ title: 1 }),
+      User.find().select('username email').sort({ username: 1 }).lean(),
+      Exam.find({ type: 'fixed' }).select('title').sort({ title: 1 }).lean(),
     ]);
 
-    res.render('admin/results/index', {
-      title: 'Kết quả thi của người dùng',
+    const results = await attachExamMeta(rawResults);
+
+    return res.json({
       results,
       total,
       users,
       exams,
-      query: req.query,
       page,
+      limit,
       totalPages: Math.ceil(total / limit) || 1,
     });
   } catch (err) {
-    next(err);
+    return next(err);
   }
 };

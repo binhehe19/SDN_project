@@ -87,27 +87,33 @@ const Header = ({ embedded = false, flash = null }) => {
                                             </li>
 
                                             <li className="nav-item">
-                                                <a className="nav-link" href={`${EJS_URL}/exams`}>
+                                                <HeaderLink
+                                                    embedded={embedded}
+                                                    className="nav-link"
+                                                    to="/exams"
+                                                >
                                                     Thi thử
-                                                </a>
+                                                </HeaderLink>
                                             </li>
 
                                             <li className="nav-item">
-                                                <a className="nav-link" href={`${EJS_URL}/exams/history`}>
+                                                <HeaderLink
+                                                    embedded={embedded}
+                                                    className="nav-link"
+                                                    to="/exams/history"
+                                                >
                                                     Lịch sử
-                                                </a>
+                                                </HeaderLink>
                                             </li>
 
                                             <li className="nav-item">
-                                                <a className="nav-link" href={`${EJS_URL}/exams/wrong-questions`}>
+                                                <HeaderLink
+                                                    embedded={embedded}
+                                                    className="nav-link"
+                                                    to="/exams/wrong-questions"
+                                                >
                                                     Ôn câu sai
-                                                </a>
-                                            </li>
-
-                                            <li className="nav-item">
-                                                <a className="nav-link" href={`${EJS_URL}/exams/leaderboard`}>
-                                                    Xếp hạng
-                                                </a>
+                                                </HeaderLink>
                                             </li>
                                         </>
                                     )}
@@ -121,15 +127,23 @@ const Header = ({ embedded = false, flash = null }) => {
                                             </li>
 
                                             <li className="nav-item">
-                                                <a className="nav-link" href={`${EJS_URL}/admin/exams`}>
+                                                <HeaderLink
+                                                    embedded={embedded}
+                                                    className="nav-link"
+                                                    to="/admin/exams"
+                                                >
                                                     Đề thi
-                                                </a>
+                                                </HeaderLink>
                                             </li>
 
                                             <li className="nav-item">
-                                                <a className="nav-link" href={`${EJS_URL}/admin/results`}>
+                                                <HeaderLink
+                                                    embedded={embedded}
+                                                    className="nav-link"
+                                                    to="/admin/results"
+                                                >
                                                     Kết quả
-                                                </a>
+                                                </HeaderLink>
                                             </li>
 
                                             <li className="nav-item">

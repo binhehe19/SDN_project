@@ -1,14 +1,14 @@
 const router = require('express').Router();
 const c = require('../controllers/adminExamController');
-const { auth, isAdmin } = require('../middlewares/auth');
+const { verifyToken, authorizeRole } = require('../middlewares/auth');
 
-router.use(auth, isAdmin);
+router.use(verifyToken, authorizeRole('admin'));
 router.get('/', c.list);
-router.get('/create', c.getCreate);
+router.get('/bank', c.getBank);
 router.post('/', c.postCreate);
-router.get('/:id/edit', c.getEdit);
+router.get('/:id', c.getOne);
 router.put('/:id', c.putEdit);
-router.post('/:id/toggle', c.toggle);
+router.patch('/:id/toggle', c.toggle);
 router.delete('/:id', c.remove);
 
 module.exports = router;

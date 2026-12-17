@@ -14,7 +14,7 @@ const Home = () => {
                         <span className="badge rounded-pill text-bg-primary mb-3">Ôn tập GPLX</span>
                         <div className="d-flex flex-wrap gap-2">
                             <a href={`${EJS_URL}/practice`} className="btn btn-primary btn-lg">Bắt đầu ôn luyện</a>
-                            <a href={`${EJS_URL}/exams`} className="btn btn-outline-primary btn-lg">Thi thử 25 câu</a>
+                            <Link to="/exams" className="btn btn-outline-primary btn-lg">Thi thử 25 câu</Link>
                         </div>
                     </div>
                 </div>

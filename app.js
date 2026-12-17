@@ -440,10 +440,19 @@ app.get(
 
 
 // ==========================================
-// PIC 1 - REDIRECT TO REACT
+// PIC 3 - EXAM & RESULT REST API
 // ==========================================
 
-const REACT_URL = 'http://localhost:3000';
+app.use('/api/exams', require('./routes/exam'));
+app.use('/api/admin/exams', require('./routes/adminExam'));
+app.use('/api/admin/results', require('./routes/adminResult'));
+
+
+// ==========================================
+// PIC 1 & PIC 3 - REDIRECT TO REACT
+// ==========================================
+
+const REACT_URL = process.env.REACT_URL || 'http://localhost:3000';
 
 app.get('/', (req, res) => {
     res.redirect(`${REACT_URL}/`);
@@ -463,6 +472,10 @@ app.get('/profile', (req, res) => {
 
 app.get('/admin/dashboard', (req, res) => {
     res.redirect(`${REACT_URL}/admin/dashboard`);
+});
+
+app.get(['/exams', '/exams/*', '/admin/exams', '/admin/exams/*', '/admin/results'], (req, res) => {
+    res.redirect(`${REACT_URL}${req.originalUrl}`);
 });
 
 
@@ -486,15 +499,6 @@ app.get('/admin/dashboard', (req, res) => {
 app.use('/admin/questions', require('./routes/pic2/questionRoutes'));
 app.use('/admin/categories', require('./routes/pic2/categoryRoutes'));
 app.use('/practice', require('./routes/pic2/practiceRoutes'));
-
-
-// ==========================================
-// PIC 3 - EJS ROUTES
-// ==========================================
-
-app.use('/exams', require('./routes/exam'));
-app.use('/admin/exams', require('./routes/adminExam'));
-app.use('/admin/results', require('./routes/adminResult'));
 
 
 // ==========================================
